@@ -5,6 +5,9 @@ export type Item = {
   name: string;
   quantity: number;
   rate: number;
+  // New fields for the Paper Bill
+  lotId?: string;
+  noOfPc?: number;
 };
 
 export type Extras = {
@@ -17,7 +20,7 @@ export type InvoiceData = {
   id: string;
   customerName: string;
   date: string;
-  partA: Item[]; // Taxable
-  partB: Item[]; // Non-Taxable
+  partA: Item[];
+  partB: Item[];
   extras: Extras;
 };

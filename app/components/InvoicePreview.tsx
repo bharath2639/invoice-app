@@ -1,6 +1,6 @@
 "use client";
-import { Share2, ArrowLeft } from "lucide-react";
-import { InvoiceData } from "../app/types";
+import { ArrowLeft, Share2 } from "lucide-react";
+import { InvoiceData, Item } from "../app/types";
 
 interface InvoicePreviewProps {
   invoice: InvoiceData;
@@ -10,107 +10,197 @@ interface InvoicePreviewProps {
 
 export default function InvoicePreview({ invoice, type, onBack }: InvoicePreviewProps) {
   
-  // Calculate totals again for display (or you could store them in the invoice object)
-  const calculateTotal = (items: any[]) => items.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
+  // --- SETTINGS ---
+  const TARGET_ROWS_A = 6;
+  const TARGET_ROWS_B = 6;
   
-  // LOGIC: Filter data based on Invoice Type
-  const itemsToShow = type === "TAX" ? invoice.partA : invoice.partB;
-  const showExtras = type === "TAX";
-  
-  // Totals
-  const itemsTotal = calculateTotal(itemsToShow);
-  const extrasTotal = showExtras 
-    ? (invoice.extras.transport + invoice.extras.labor + invoice.extras.standAdvance) 
-    : 0;
-  const subTotal = itemsTotal + extrasTotal;
-  const gst = type === "TAX" ? subTotal * 0.18 : 0;
-  const grandTotal = subTotal + gst;
+  // --- VISIBILITY LOGIC ---
+  const showPartA = type === "TAX";
+  const showPartB = type === "INTERNAL";
 
-  // WhatsApp Logic
+  // --- CALCULATIONS ---
+  const calculateTotal = (items: Item[]) => items.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
+
+  // Part A Totals
+  const totalA_Items = calculateTotal(invoice.partA);
+  const extrasTotal = invoice.extras.transport + invoice.extras.labor + invoice.extras.standAdvance;
+  const subTotalA = totalA_Items + extrasTotal;
+  const gstA = subTotalA * 0.18;
+  const grandTotalA = subTotalA + gstA;
+
+  // Part B Totals
+  const grandTotalB = calculateTotal(invoice.partB);
+
+  // --- STYLES ---
+  const borderClass = "border border-gray-600"; 
+  const textClass = "w-full h-full px-1 text-gray-900 font-medium text-[11px] flex items-center";
+  const headerClass = "bg-gray-100 font-bold text-center text-[9px] uppercase p-0.5 border-r border-gray-600 last:border-r-0 leading-tight";
+  const cellClass = `${borderClass} border-t-0 border-b-0 text-[11px] h-[22px]`;
+  
+  // Helper for empty rows
+  const renderEmptyRows = (currentCount: number, targetCount: number) => {
+    const rowsToRender = Math.max(0, targetCount - currentCount);
+    return [...Array(rowsToRender)].map((_, index) => (
+        <tr key={`empty-${index}`} className="h-[22px] border-b border-gray-300">
+            <td className={cellClass}></td>
+            <td className={cellClass}></td>
+            <td className={cellClass}></td>
+            <td className={cellClass}></td>
+            <td className={cellClass}></td>
+            <td className={cellClass}></td>
+            <td className={cellClass}></td>
+            <td className={cellClass}></td>
+        </tr>
+    ));
+  };
+
+  // WhatsApp Share
   const handleShare = () => {
-    const text = `*${type} INVOICE*\nCustomer: ${invoice.customerName}\nDate: ${invoice.date}\nTotal: ₹${grandTotal.toFixed(2)}`;
+    const total = type === "TAX" ? grandTotalA : grandTotalB;
+    const text = `*INVOICE (${type})*\nCustomer: ${invoice.customerName}\nDate: ${invoice.date}\nTotal: ₹${total.toFixed(2)}`;
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
 
   return (
-    <div className="p-6 bg-gray-100 min-h-screen">
-      <button onClick={onBack} className="flex items-center text-gray-600 mb-6 hover:text-gray-900">
-        <ArrowLeft size={20} className="mr-2"/> Back to List
-      </button>
-
-      {/* THE PAPER BILL UI */}
-      <div className="max-w-3xl mx-auto bg-white shadow-xl p-8 rounded-sm border border-gray-200" id="invoice-print">
-        
-        {/* Header */}
-        <div className="flex justify-between items-start border-b pb-4 mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800">{type === "TAX" ? "TAX INVOICE" : "ESTIMATE / MEMO"}</h1>
-            <p className="text-gray-500 text-sm mt-1">{type === "TAX" ? "Original Copy" : "Internal Use Only"}</p>
-          </div>
-          <div className="text-right">
-             <div className="text-gray-600">Invoice #: <span className="font-mono font-bold text-black">{invoice.id.slice(0,8)}</span></div>
-             <div className="text-gray-600">Date: <span className="font-bold text-black">{invoice.date}</span></div>
-          </div>
-        </div>
-
-        {/* Customer Info */}
-        <div className="mb-8 p-4 bg-gray-50 rounded">
-            <h3 className="text-sm font-bold text-gray-500 uppercase">Bill To</h3>
-            <div className="text-xl font-bold text-gray-800">{invoice.customerName}</div>
-        </div>
-
-        {/* Table */}
-        <table className="w-full mb-8">
-          <thead>
-            <tr className="bg-gray-800 text-white text-sm">
-              <th className="py-2 px-4 text-left">Description</th>
-              <th className="py-2 px-4 text-center">Qty</th>
-              <th className="py-2 px-4 text-right">Rate</th>
-              <th className="py-2 px-4 text-right">Amount</th>
-            </tr>
-          </thead>
-          <tbody className="text-sm text-gray-700">
-            {itemsToShow.map((item, idx) => (
-               <tr key={idx} className="border-b">
-                 <td className="py-3 px-4">{item.name}</td>
-                 <td className="py-3 px-4 text-center">{item.quantity}</td>
-                 <td className="py-3 px-4 text-right">{item.rate}</td>
-                 <td className="py-3 px-4 text-right font-mono">{(item.quantity * item.rate).toFixed(2)}</td>
-               </tr>
-            ))}
-          </tbody>
-        </table>
-
-        {/* Totals Section */}
-        <div className="flex justify-end">
-            <div className="w-64 space-y-2">
-                {/* Extras (Only for Part A) */}
-                {showExtras && (
-                    <>
-                        <div className="flex justify-between text-sm text-gray-600"><span>Transport:</span><span>{invoice.extras.transport}</span></div>
-                        <div className="flex justify-between text-sm text-gray-600"><span>Labor:</span><span>{invoice.extras.labor}</span></div>
-                        <div className="flex justify-between text-sm text-gray-600"><span>Stand Adv:</span><span>{invoice.extras.standAdvance}</span></div>
-                        <div className="h-px bg-gray-300 my-2"></div>
-                        <div className="flex justify-between font-bold text-gray-800"><span>Subtotal:</span><span>{subTotal.toFixed(2)}</span></div>
-                        <div className="flex justify-between text-sm text-gray-600"><span>GST (18%):</span><span>{gst.toFixed(2)}</span></div>
-                    </>
-                )}
-                
-                {/* Final Total */}
-                <div className="border-t-2 border-black pt-2 mt-2 flex justify-between text-xl font-bold text-black">
-                    <span>Grand Total:</span>
-                    <span>₹{grandTotal.toFixed(2)}</span>
-                </div>
-            </div>
-        </div>
+    <div className="min-h-screen bg-gray-100 flex flex-col items-center py-8">
+      
+      {/* TOOLBAR */}
+      <div className="w-[638px] flex justify-between items-center mb-4">
+        <button onClick={onBack} className="flex items-center text-gray-600 hover:text-black">
+          <ArrowLeft size={20} className="mr-2"/> Back
+        </button>
+        <button onClick={handleShare} className="flex items-center bg-green-600 text-white px-4 py-2 rounded shadow hover:bg-green-700">
+          <Share2 size={16} className="mr-2"/> Share WhatsApp
+        </button>
       </div>
 
-      {/* ACTIONS */}
-      <div className="max-w-3xl mx-auto mt-6 flex justify-end gap-4">
-        <button onClick={handleShare} className="flex items-center px-6 py-3 bg-green-600 text-white font-bold rounded shadow hover:bg-green-700 transition">
-            <Share2 className="mr-2" size={20}/> Share on WhatsApp
-        </button>
+      {/* --- EXACT PREVIEW (638x752) --- */}
+      <div 
+        className="bg-white font-serif text-gray-900 overflow-hidden shadow-2xl relative"
+        style={{ width: '638px', height: '752px', padding: '10px' }}
+      >
+        
+        {/* 1. HEADER */}
+        <div className={`${borderClass} p-1 mb-1 h-[65px]`}>
+          <div className="flex border-b border-gray-400 pb-1 mb-1 items-end h-[40px]">
+              <div className="w-3/4 border-r border-gray-400 pr-2 flex items-center">
+                  <span className="font-bold text-[10px] w-24 text-gray-700">Name of Party:</span>
+                  <span className="font-bold border-b border-dotted border-gray-400 uppercase text-sm h-5 flex-1">{invoice.customerName}</span>
+              </div>
+              <div className="w-1/4 pl-2 flex items-center">
+                   <span className="font-bold text-[10px] mr-1">Date:</span>
+                   <span className="font-bold text-[10px] h-5 flex-1">{invoice.date}</span>
+              </div>
+          </div>
+          <div className="flex items-center">
+               <span className="text-[9px] w-24 text-gray-500">Full Address:</span>
+               <span className="flex-1 border-b border-dotted border-gray-400 text-[10px] h-4"></span>
+          </div>
+        </div>
+
+        {/* 2. PART A (TAXABLE) */}
+        {/* We use opacity to "hide" sections visually if they aren't part of the selected invoice type, but keep structure */}
+        <div className={`flex flex-col ${!showPartA ? 'opacity-25 grayscale' : ''}`}>
+          <h3 className="font-bold bg-gray-200 border border-gray-600 border-b-0 text-center tracking-widest text-[9px] py-0.5">PART A: TAXABLE</h3>
+          <div className="border-b border-gray-600">
+              <table className={`w-full ${borderClass} border-b-0 border-collapse table-fixed`}>
+              <thead>
+                  <tr className="bg-gray-50 h-5 border-b border-gray-600">
+                  <th className={`w-[5%] ${headerClass}`}>SN</th>
+                  <th className={`w-[30%] ${headerClass}`}>Description</th>
+                  <th className={`w-[10%] ${headerClass}`}>Lot Id</th>
+                  <th className={`w-[10%] ${headerClass}`}>Pcs</th>
+                  <th className={`w-[10%] ${headerClass}`}>Qty</th>
+                  <th className={`w-[13%] ${headerClass}`}>Rate</th>
+                  <th className={`w-[15%] ${headerClass}`}>Amount</th>
+                  <th className={`w-[7%] ${headerClass}`}></th>
+                  </tr>
+              </thead>
+              <tbody>
+                  {invoice.partA.map((item: Item, idx: number) => (
+                  <tr key={idx} className="h-[22px] border-b border-gray-400">
+                      <td className={`text-center ${cellClass}`}>{idx + 1}</td>
+                      <td className={cellClass}><div className={textClass}>{item.name}</div></td>
+                      <td className={cellClass}><div className={`${textClass} justify-center`}>{item.lotId}</div></td>
+                      <td className={cellClass}><div className={`${textClass} justify-center`}>{item.noOfPc}</div></td>
+                      <td className={cellClass}><div className={`${textClass} justify-center`}>{item.quantity}</div></td>
+                      <td className={cellClass}><div className={`${textClass} justify-center`}>{item.rate}</div></td>
+                      <td className={`text-right ${cellClass}`}><div className={`${textClass} justify-end font-bold`}>{(item.quantity * item.rate).toFixed(2)}</div></td>
+                      <td className={cellClass}></td>
+                  </tr>
+                  ))}
+                  {renderEmptyRows(invoice.partA.length, TARGET_ROWS_A)}
+                  <tr className="h-5"><td colSpan={8}></td></tr>
+              </tbody>
+              </table>
+          </div>
+
+          <div className="flex border border-gray-600 border-t-0 text-[10px] h-[120px]">
+               <div className="w-1/2 p-1 border-r border-gray-600 flex flex-col justify-between">
+                   <div>
+                       <h4 className="font-bold text-[9px] mb-1">Advance Received</h4>
+                       <table className="w-full border border-gray-400 text-[9px]">
+                          <thead><tr className="bg-gray-100 h-4"><th className="border border-gray-400">Date</th><th className="border border-gray-400">Mode</th><th className="border border-gray-400">Amt</th></tr></thead>
+                          <tbody>{[1,2,3].map(i => (<tr key={i} className="h-4"><td className="border border-gray-400"></td><td className="border border-gray-400"></td><td className="border border-gray-400"></td></tr>))}</tbody>
+                       </table>
+                   </div>
+                   <div className="text-[9px] flex justify-between mt-1"><span>Sign: ________</span></div>
+               </div>
+
+               <div className="w-1/2">
+                   <div className="flex justify-between px-2 py-0.5 border-b border-gray-300 h-5"><span>Transport</span><span className="font-mono">{invoice.extras.transport}</span></div>
+                   <div className="flex justify-between px-2 py-0.5 border-b border-gray-300 h-5"><span>Labor</span><span className="font-mono">{invoice.extras.labor}</span></div>
+                   <div className="flex justify-between px-2 py-0.5 border-b border-gray-300 h-5"><span>Stand Adv</span><span className="font-mono">{invoice.extras.standAdvance}</span></div>
+                   <div className="flex justify-between px-2 py-0.5 border-b border-gray-400 bg-gray-100 h-5"><span>Sub Total</span><span>{subTotalA.toFixed(2)}</span></div>
+                   <div className="flex justify-between px-2 py-0.5 border-b border-gray-400 bg-gray-100 h-5"><span>GST 18%</span><span>{gstA.toFixed(2)}</span></div>
+                   <div className="flex justify-between px-2 py-1 font-bold bg-gray-300 text-xs h-6 items-center"><span>TOTAL A</span><span>₹{grandTotalA.toFixed(2)}</span></div>
+               </div>
+          </div>
+        </div>
+
+        {/* 3. PART B (NON-TAXABLE) */}
+        <div className={`flex flex-col mt-1 ${!showPartB ? 'opacity-25 grayscale' : ''}`}>
+          <h3 className="font-bold bg-gray-200 border border-gray-600 border-b-0 text-center tracking-widest text-[9px] py-0.5">PART B: NON-TAXABLE</h3>
+          <div className="border-b border-gray-600">
+              <table className={`w-full ${borderClass} border-b-0 border-collapse table-fixed`}>
+              <thead>
+                  <tr className="bg-gray-50 h-5 border-b border-gray-600">
+                  <th className={`w-[5%] ${headerClass}`}>SN</th>
+                  <th className={`w-[30%] ${headerClass}`}>Description</th>
+                  <th className={`w-[10%] ${headerClass}`}>Lot Id</th>
+                  <th className={`w-[10%] ${headerClass}`}>Pcs</th>
+                  <th className={`w-[10%] ${headerClass}`}>Qty</th>
+                  <th className={`w-[13%] ${headerClass}`}>Rate</th>
+                  <th className={`w-[15%] ${headerClass}`}>Amount</th>
+                  <th className={`w-[7%] ${headerClass}`}></th>
+                  </tr>
+              </thead>
+              <tbody>
+                  {invoice.partB.map((item: Item, idx: number) => (
+                  <tr key={idx} className="h-[22px] border-b border-gray-400">
+                      <td className={`text-center ${cellClass}`}>{idx + 1}</td>
+                      <td className={cellClass}><div className={textClass}>{item.name}</div></td>
+                      <td className={cellClass}><div className={`${textClass} justify-center`}>{item.lotId}</div></td>
+                      <td className={cellClass}><div className={`${textClass} justify-center`}>{item.noOfPc}</div></td>
+                      <td className={cellClass}><div className={`${textClass} justify-center`}>{item.quantity}</div></td>
+                      <td className={cellClass}><div className={`${textClass} justify-center`}>{item.rate}</div></td>
+                      <td className={`text-right ${cellClass}`}><div className={`${textClass} justify-end font-bold`}>{(item.quantity * item.rate).toFixed(2)}</div></td>
+                      <td className={cellClass}></td>
+                  </tr>
+                  ))}
+                  {renderEmptyRows(invoice.partB.length, TARGET_ROWS_B)}
+                  <tr className="h-5"><td colSpan={8}></td></tr>
+              </tbody>
+              </table>
+          </div>
+           <div className="flex justify-end border border-gray-600 border-t-0">
+               <div className="w-1/2">
+                   <div className="flex justify-between px-2 py-1 font-bold bg-gray-300 text-xs items-center h-6"><span>TOTAL B</span><span>₹{grandTotalB.toFixed(2)}</span></div>
+               </div>
+          </div>
+        </div>
+
       </div>
     </div>
   );

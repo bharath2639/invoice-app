@@ -1,11 +1,23 @@
 "use client";
 import { useState } from "react";
 import { Save } from "lucide-react";
-import { Item, Extras, InvoiceData } from "./app/types";// Change to ./types
-// Update component imports to look inside the components folder
-import MainBillInput from "./components/MainBillInput"; 
+import { Item , Extras, InvoiceData } from "./app/types";
+import MainBillInput from "./components/MainBillInput";
 import InvoicePreview from "./components/InvoicePreview";
 import SavedList from "./components/SavedList";
+
+// --- HELPER: SAFE ID GENERATOR ---
+// This prevents the "crypto.randomUUID" crash on HTTP/LAN connections
+const generateId = () => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    try {
+      return crypto.randomUUID();
+    } catch (e) {
+      // Fallback
+    }
+  }
+  return Date.now().toString(36) + Math.random().toString(36).substr(2);
+};
 
 export default function Home() {
   // --- APP STATE ---
@@ -22,7 +34,7 @@ export default function Home() {
   const [savedInvoices, setSavedInvoices] = useState<InvoiceData[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceData | null>(null);
 
-  // --- CALCULATION LOGIC ---
+  // --- CALCULATIONS ---
   const calculateTotal = (items: Item[]) => items.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
   
   const totalA_Items = calculateTotal(partA);
@@ -36,8 +48,9 @@ export default function Home() {
   const handleSave = () => {
     if (!customerName) return alert("Please enter customer name");
     
+    // USES SAFE GENERATOR NOW
     const newInvoice: InvoiceData = {
-      id: crypto.randomUUID(),
+      id: generateId(), 
       customerName,
       date,
       partA,
@@ -51,8 +64,8 @@ export default function Home() {
     
     // Reset Form
     setCustomerName("");
-    setPartA([{ id: crypto.randomUUID(), name: '', quantity: 0, rate: 0 }]);
-    setPartB([{ id: crypto.randomUUID(), name: '', quantity: 0, rate: 0 }]);
+    setPartA([{ id: generateId(), name: '', quantity: 0, rate: 0 }]);
+    setPartB([{ id: generateId(), name: '', quantity: 0, rate: 0 }]);
     setExtras({ transport: 0, labor: 0, standAdvance: 0 });
   };
 
