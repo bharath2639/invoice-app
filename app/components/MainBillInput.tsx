@@ -26,7 +26,7 @@ export default function MainBillInput({
   grandTotalA, grandTotalB, subtotalA, gstAmount
 }: MainBillInputProps) {
 
-  // --- HANDLERS ---
+  // --- LOGIC ---
   const handleAddItem = (section: 'A' | 'B') => {
     const newItem = { id: crypto.randomUUID(), name: '', quantity: 0, rate: 0 };
     if (section === 'A') setPartA([...partA, newItem]);
@@ -46,206 +46,166 @@ export default function MainBillInput({
      else setPartB(partB.filter(i => i.id !== id));
   }
 
-  // Common Input Style for clean, visible boxes
-  const inputStyle = "w-full border border-gray-300 rounded-md px-3 py-2 text-gray-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white placeholder-gray-400";
-  const tableInputStyle = "w-full border border-gray-200 rounded px-2 py-1 text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white placeholder-gray-400";
+  // --- STYLES FOR PAPER LOOK ---
+  const borderClass = "border border-gray-600"; // Darker, sharper borders like a printed form
+  const inputClass = "w-full h-full p-1 bg-transparent outline-none text-gray-900"; // Invisible inputs that fill the cell
 
   return (
-    <div className="space-y-8 p-8 bg-white rounded-xl shadow-lg border border-gray-100">
+    <div className="max-w-[210mm] mx-auto bg-white p-8 min-h-screen font-serif text-sm">
       
-      {/* HEADER / CUSTOMER DETAILS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Customer Name</label>
-          <input 
-            type="text" 
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            className={inputStyle}
-            placeholder="Enter Client Name"
-          />
+      {/* 1. PAPER HEADER */}
+      <div className={`${borderClass} p-2 mb-2`}>
+        <div className="flex border-b border-gray-400 pb-2 mb-2">
+            <div className="w-2/3 border-r border-gray-400 pr-2">
+                <label className="block text-xs font-bold uppercase text-gray-600">Name of Party (Firm/Person)</label>
+                <input 
+                  type="text" 
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  className="w-full text-lg font-bold border-b border-dashed border-gray-400 outline-none"
+                  placeholder="Enter Party Name"
+                />
+            </div>
+            <div className="w-1/3 pl-2">
+                <label className="block text-xs font-bold uppercase text-gray-600">Date</label>
+                <input 
+                  type="date" 
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full font-bold outline-none"
+                />
+            </div>
         </div>
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Billing Date</label>
-          <input 
-            type="date" 
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className={inputStyle}
-          />
+        <div className="text-xs text-gray-500 italic">Full Site Address with Pincode (Optional)</div>
+      </div>
+
+      {/* 2. PART A (TAXABLE) GRID */}
+      <div className="mb-8">
+        <h3 className="font-bold bg-gray-200 p-1 border border-gray-600 border-b-0 text-center uppercase tracking-widest">Part A: Taxable Bill</h3>
+        <table className={`w-full ${borderClass} border-collapse`}>
+          <thead>
+            <tr className="bg-gray-100 text-xs text-center font-bold">
+              <th className={`p-1 w-10 ${borderClass}`}>SN</th>
+              <th className={`p-1 ${borderClass}`}>Description</th>
+              <th className={`p-1 w-20 ${borderClass}`}>Qty</th>
+              <th className={`p-1 w-24 ${borderClass}`}>Rate (Rs)</th>
+              <th className={`p-1 w-28 ${borderClass}`}>Amount (Rs)</th>
+              <th className={`p-1 w-8 ${borderClass}`}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {partA.map((item, idx) => (
+              <tr key={item.id} className="h-8">
+                <td className={`text-center ${borderClass}`}>{idx + 1}</td>
+                <td className={`${borderClass}`}>
+                  <input type="text" className={inputClass} value={item.name} onChange={(e) => handleUpdateItem('A', item.id, 'name', e.target.value)} />
+                </td>
+                <td className={`${borderClass}`}>
+                  <input type="number" className={`${inputClass} text-center`} value={item.quantity || ''} onChange={(e) => handleUpdateItem('A', item.id, 'quantity', Number(e.target.value))} />
+                </td>
+                <td className={`${borderClass}`}>
+                  <input type="number" className={`${inputClass} text-center`} value={item.rate || ''} onChange={(e) => handleUpdateItem('A', item.id, 'rate', Number(e.target.value))} />
+                </td>
+                <td className={`text-right px-2 font-bold ${borderClass}`}>
+                  {(item.quantity * item.rate).toFixed(2)}
+                </td>
+                <td className={`text-center ${borderClass} bg-red-50 cursor-pointer hover:bg-red-200`} onClick={() => handleDeleteItem('A', item.id)}>
+                   <Trash2 size={12} className="mx-auto text-red-500"/>
+                </td>
+              </tr>
+            ))}
+            {/* "Add Item" Row styled to look like part of the form */}
+            <tr>
+                <td colSpan={6} className={`text-center p-1 bg-gray-50 cursor-pointer hover:bg-gray-100 text-blue-600 font-bold ${borderClass}`} onClick={() => handleAddItem('A')}>
+                    + Add Row
+                </td>
+            </tr>
+          </tbody>
+        </table>
+
+        {/* PART A EXTRAS & TOTALS (Bottom Right Alignment) */}
+        <div className="flex justify-end mt-[-1px]">
+             <div className={`w-1/2 ${borderClass} border-t-0 text-sm`}>
+                 <div className="flex justify-between p-1 border-b border-gray-400">
+                    <span className="font-bold">Transport</span>
+                    <input type="number" className="w-24 text-right outline-none border-b border-dotted border-gray-400" value={extras.transport || ''} onChange={(e) => setExtras({...extras, transport: Number(e.target.value)})} />
+                 </div>
+                 <div className="flex justify-between p-1 border-b border-gray-400">
+                    <span className="font-bold">Labor</span>
+                    <input type="number" className="w-24 text-right outline-none border-b border-dotted border-gray-400" value={extras.labor || ''} onChange={(e) => setExtras({...extras, labor: Number(e.target.value)})} />
+                 </div>
+                 <div className="flex justify-between p-1 border-b border-gray-400">
+                    <span className="font-bold">Stand Adv</span>
+                    <input type="number" className="w-24 text-right outline-none border-b border-dotted border-gray-400" value={extras.standAdvance || ''} onChange={(e) => setExtras({...extras, standAdvance: Number(e.target.value)})} />
+                 </div>
+                 <div className="flex justify-between p-1 border-b border-gray-400 bg-gray-50">
+                    <span>Sub Total</span>
+                    <span>{subtotalA.toFixed(2)}</span>
+                 </div>
+                 <div className="flex justify-between p-1 border-b border-gray-400 bg-gray-50">
+                    <span>GST 18%</span>
+                    <span>{gstAmount.toFixed(2)}</span>
+                 </div>
+                 <div className="flex justify-between p-2 font-bold bg-gray-200 text-lg">
+                    <span>Grand Total A</span>
+                    <span>{grandTotalA.toFixed(2)}</span>
+                 </div>
+             </div>
         </div>
       </div>
 
-      <hr className="border-gray-100" />
-
-      {/* --- PART A: TAXABLE --- */}
-      <section className="bg-blue-50 rounded-xl p-6 border border-blue-100">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-blue-900">Part A: Taxable Items</h2>
-          <span className="text-xs font-semibold bg-blue-200 text-blue-800 px-3 py-1 rounded-full shadow-sm">GST (18%) Applies</span>
-        </div>
-        
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px]">
-            <thead>
-              <tr className="text-sm font-semibold text-blue-800 border-b border-blue-200">
-                <th className="py-3 text-left w-[40%]">Item Description</th>
-                <th className="py-3 w-[15%] text-center">Qty</th>
-                <th className="py-3 w-[20%] text-center">Rate (₹)</th>
-                <th className="py-3 w-[20%] text-right pr-4">Amount</th>
-                <th className="py-3 w-[5%]"></th>
+      {/* 3. PART B (NON-TAXABLE) GRID */}
+      <div>
+        <h3 className="font-bold bg-gray-200 p-1 border border-gray-600 border-b-0 text-center uppercase tracking-widest">Part B: Non-Taxable (Internal)</h3>
+        <table className={`w-full ${borderClass} border-collapse`}>
+          <thead>
+             <tr className="bg-gray-100 text-xs text-center font-bold">
+              <th className={`p-1 w-10 ${borderClass}`}>SN</th>
+              <th className={`p-1 ${borderClass}`}>Description</th>
+              <th className={`p-1 w-20 ${borderClass}`}>Qty</th>
+              <th className={`p-1 w-24 ${borderClass}`}>Rate (Rs)</th>
+              <th className={`p-1 w-28 ${borderClass}`}>Amount (Rs)</th>
+              <th className={`p-1 w-8 ${borderClass}`}></th>
+            </tr>
+          </thead>
+          <tbody>
+            {partB.map((item, idx) => (
+              <tr key={item.id} className="h-8">
+                <td className={`text-center ${borderClass}`}>{idx + 1}</td>
+                <td className={`${borderClass}`}>
+                  <input type="text" className={inputClass} value={item.name} onChange={(e) => handleUpdateItem('B', item.id, 'name', e.target.value)} />
+                </td>
+                <td className={`${borderClass}`}>
+                  <input type="number" className={`${inputClass} text-center`} value={item.quantity || ''} onChange={(e) => handleUpdateItem('B', item.id, 'quantity', Number(e.target.value))} />
+                </td>
+                <td className={`${borderClass}`}>
+                  <input type="number" className={`${inputClass} text-center`} value={item.rate || ''} onChange={(e) => handleUpdateItem('B', item.id, 'rate', Number(e.target.value))} />
+                </td>
+                <td className={`text-right px-2 font-bold ${borderClass}`}>
+                  {(item.quantity * item.rate).toFixed(2)}
+                </td>
+                <td className={`text-center ${borderClass} bg-red-50 cursor-pointer hover:bg-red-200`} onClick={() => handleDeleteItem('B', item.id)}>
+                   <Trash2 size={12} className="mx-auto text-red-500"/>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-blue-200/50">
-              {partA.map((item) => (
-                <tr key={item.id} className="group hover:bg-blue-100/50 transition-colors">
-                  <td className="p-2">
-                    <input 
-                      type="text" 
-                      className={tableInputStyle} 
-                      placeholder="e.g. Plywood Sheet" 
-                      value={item.name} 
-                      onChange={(e) => handleUpdateItem('A', item.id, 'name', e.target.value)} 
-                    />
-                  </td>
-                  <td className="p-2">
-                    <input 
-                      type="number" 
-                      className={`${tableInputStyle} text-center`} 
-                      placeholder="0" 
-                      value={item.quantity || ''} 
-                      onChange={(e) => handleUpdateItem('A', item.id, 'quantity', Number(e.target.value))} 
-                    />
-                  </td>
-                  <td className="p-2">
-                    <input 
-                      type="number" 
-                      className={`${tableInputStyle} text-center`} 
-                      placeholder="0.00" 
-                      value={item.rate || ''} 
-                      onChange={(e) => handleUpdateItem('A', item.id, 'rate', Number(e.target.value))} 
-                    />
-                  </td>
-                  <td className="p-2 text-right font-mono font-medium text-gray-800 pr-4">
-                    {(item.quantity * item.rate).toFixed(2)}
-                  </td>
-                  <td className="p-2 text-center">
-                    <button onClick={() => handleDeleteItem('A', item.id)} className="text-red-400 hover:text-red-600 p-1 hover:bg-red-50 rounded transition-colors">
-                      <Trash2 size={18}/>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        
-        <button onClick={() => handleAddItem('A')} className="mt-4 flex items-center text-sm font-bold text-blue-600 hover:text-blue-800 hover:bg-blue-100 px-3 py-2 rounded transition-colors">
-          <Plus size={18} className="mr-1"/> Add New Item
-        </button>
-
-        {/* EXTRAS */}
-        <div className="mt-8 pt-6 border-t border-blue-200 grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div>
-              <label className="text-xs font-bold text-blue-800 uppercase tracking-wide">Transport Charges</label>
-              <input type="number" className="mt-1 w-full border border-blue-200 rounded p-2 text-gray-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0" value={extras.transport || ''} onChange={(e) => setExtras({...extras, transport: Number(e.target.value)})} />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-blue-800 uppercase tracking-wide">Labor Charges</label>
-              <input type="number" className="mt-1 w-full border border-blue-200 rounded p-2 text-gray-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0" value={extras.labor || ''} onChange={(e) => setExtras({...extras, labor: Number(e.target.value)})} />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-blue-800 uppercase tracking-wide">Stand Advance</label>
-              <input type="number" className="mt-1 w-full border border-blue-200 rounded p-2 text-gray-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0" value={extras.standAdvance || ''} onChange={(e) => setExtras({...extras, standAdvance: Number(e.target.value)})} />
-            </div>
-        </div>
-
-        {/* SUMMARY BLOCK */}
-        <div className="mt-6 flex justify-end">
-          <div className="w-64 bg-white p-4 rounded-lg shadow-sm border border-blue-100 space-y-2">
-            <div className="flex justify-between text-gray-600 text-sm"><span>Subtotal:</span><span>{subtotalA.toFixed(2)}</span></div>
-            <div className="flex justify-between text-gray-600 text-sm"><span>GST (18%):</span><span>{gstAmount.toFixed(2)}</span></div>
-            <div className="border-t border-gray-200 pt-2 flex justify-between font-bold text-blue-900 text-lg">
-              <span>Total A:</span>
-              <span>₹{grandTotalA.toFixed(2)}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* --- PART B: NON-TAXABLE --- */}
-      <section className="bg-orange-50 rounded-xl p-6 border border-orange-100">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-orange-900">Part B: Non-Taxable Items</h2>
-          <span className="text-xs font-semibold bg-orange-200 text-orange-900 px-3 py-1 rounded-full shadow-sm">Internal / Cash</span>
-        </div>
-        
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[600px]">
-            <thead>
-              <tr className="text-sm font-semibold text-orange-800 border-b border-orange-200">
-                <th className="py-3 text-left w-[40%]">Item Description</th>
-                <th className="py-3 w-[15%] text-center">Qty</th>
-                <th className="py-3 w-[20%] text-center">Rate (₹)</th>
-                <th className="py-3 w-[20%] text-right pr-4">Amount</th>
-                <th className="py-3 w-[5%]"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-orange-200/50">
-              {partB.map((item) => (
-                <tr key={item.id} className="group hover:bg-orange-100/50 transition-colors">
-                  <td className="p-2">
-                    <input 
-                      type="text" 
-                      className={tableInputStyle} 
-                      placeholder="Item Name" 
-                      value={item.name} 
-                      onChange={(e) => handleUpdateItem('B', item.id, 'name', e.target.value)} 
-                    />
-                  </td>
-                  <td className="p-2">
-                    <input 
-                      type="number" 
-                      className={`${tableInputStyle} text-center`} 
-                      placeholder="0" 
-                      value={item.quantity || ''} 
-                      onChange={(e) => handleUpdateItem('B', item.id, 'quantity', Number(e.target.value))} 
-                    />
-                  </td>
-                  <td className="p-2">
-                    <input 
-                      type="number" 
-                      className={`${tableInputStyle} text-center`} 
-                      placeholder="0.00" 
-                      value={item.rate || ''} 
-                      onChange={(e) => handleUpdateItem('B', item.id, 'rate', Number(e.target.value))} 
-                    />
-                  </td>
-                  <td className="p-2 text-right font-mono font-medium text-gray-800 pr-4">
-                    {(item.quantity * item.rate).toFixed(2)}
-                  </td>
-                  <td className="p-2 text-center">
-                    <button onClick={() => handleDeleteItem('B', item.id)} className="text-red-400 hover:text-red-600 p-1 hover:bg-red-50 rounded transition-colors">
-                      <Trash2 size={18}/>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <button onClick={() => handleAddItem('B')} className="mt-4 flex items-center text-sm font-bold text-orange-600 hover:text-orange-800 hover:bg-orange-100 px-3 py-2 rounded transition-colors">
-          <Plus size={18} className="mr-1"/> Add New Item
-        </button>
-        
-        <div className="mt-6 flex justify-end">
-             <div className="bg-white px-6 py-3 rounded-lg shadow-sm border border-orange-200">
-                <span className="text-gray-600 mr-4">Total B:</span>
-                <span className="text-xl font-bold text-orange-900">₹{grandTotalB.toFixed(2)}</span>
+            ))}
+             <tr>
+                <td colSpan={6} className={`text-center p-1 bg-gray-50 cursor-pointer hover:bg-gray-100 text-orange-600 font-bold ${borderClass}`} onClick={() => handleAddItem('B')}>
+                    + Add Row
+                </td>
+            </tr>
+          </tbody>
+        </table>
+         <div className="flex justify-end mt-[-1px]">
+             <div className={`w-1/2 ${borderClass} border-t-0 text-sm`}>
+                 <div className="flex justify-between p-2 font-bold bg-gray-200 text-lg">
+                    <span>Grand Total B</span>
+                    <span>{grandTotalB.toFixed(2)}</span>
+                 </div>
              </div>
         </div>
-      </section>
+      </div>
+      
     </div>
   );
 }
